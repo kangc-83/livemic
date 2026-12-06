@@ -101,6 +101,7 @@
             <span id="dbReadout" class="font-mono text-xs font-semibold text-slate-300">-∞ dB</span>
           </div>
         </div>
+        <p id="activeMicInfo" class="mb-2 hidden truncate text-[11px] text-sky-300/90"></p>
         <div class="overflow-hidden rounded-2xl border border-slate-800/90 bg-[#090d14] p-2">
           <canvas id="visualizerCanvas" class="block h-20 w-full"></canvas>
         </div>
@@ -305,6 +306,7 @@
         visualizerCanvas: document.getElementById('visualizerCanvas'),
         levelBar: document.getElementById('levelBar'),
         dbReadout: document.getElementById('dbReadout'),
+        activeMicInfo: document.getElementById('activeMicInfo'),
         clipBadge: document.getElementById('clipBadge'),
         powerBtn: document.getElementById('powerBtn'),
         powerPulse: document.getElementById('powerPulse'),
@@ -615,7 +617,14 @@
           return;
         }
 
+        let preCtx = null;
         try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          preCtx = new AudioCtx({ latencyHint: 'interactive' });
+          if (preCtx.state === 'suspended') {
+            preCtx.resume().catch(() => {});
+          }
+
           const audioConstraints = {
             echoCancellation: el.echoToggle.checked,
             noiseSuppression: el.noiseToggle.checked,
@@ -639,8 +648,7 @@
             }
           }
 
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          const ctx = new AudioCtx({ latencyHint: 'interactive' });
+          const ctx = preCtx;
           if (ctx.state === 'suspended') {
             await ctx.resume();
           }
@@ -697,6 +705,11 @@
           await routeOutputDestination();
           await populateDevices();
           await requestWakeLock();
+          const track = stream.getAudioTracks()[0];
+          const trackLabel = track && track.label ? track.label : '기본 마이크';
+          el.activeMicInfo.textContent = `사용 중: ${trackLabel} (${ctx.state})`;
+          el.activeMicInfo.classList.remove('hidden');
+
           updateStatusUI();
           startVisualizer();
           showToast('마이크 송출을 시작했습니다');
@@ -714,6 +727,9 @@
             msg = `다른 앱이 마이크를 사용 중이거나 오디오 장치에 접근할 수 없습니다.${errDetail}`;
           } else if (errName === 'SecurityError') {
             msg = `보안 정책으로 마이크 사용이 차단되었습니다. 기본 브라우저(HTTPS)에서 열어 주세요.${errDetail}`;
+          }
+          if (preCtx && !state.audioCtx) {
+            preCtx.close().catch(() => {});
           }
           showAlert(msg);
           stopMic(false);
@@ -740,6 +756,8 @@
         }
         state.mediaDestNode = null;
         await releaseWakeLock();
+        el.activeMicInfo.classList.add('hidden');
+        el.activeMicInfo.textContent = '';
         updateStatusUI();
         drawIdleVisualizer();
         if (showMsg) showToast('마이크를 껐습니다');
