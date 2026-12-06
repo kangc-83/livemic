@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LiveMic - 모바일 블루투스 마이크</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background-color: #0b0f17;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      margin-top: -7px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.12);
+      background: #7dd3fc;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.96); opacity: 0.65; }
+      70% { transform: scale(1.16); opacity: 0; }
+      100% { transform: scale(1.16); opacity: 0; }
+    }
+    .live-ring {
+      animation: pulseRing 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0b0f17] text-slate-100 antialiased selection:bg-sky-500/30">
+  <div class="mx-auto flex min-h-screen w-full max-w-lg flex-col px-4 py-5 pb-10">
+
+    <!-- Header -->
+    <header class="mb-4 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white">LiveMic</h1>
+          <p class="text-xs text-slate-400">블루투스 스피커 마이크</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="statusBadge" class="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300 ring-1 ring-slate-700">
+          <span id="statusDot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+          <span id="statusText">대기 중</span>
+        </span>
+        <button id="helpBtn" type="button" aria-label="사용 가이드" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800/90 text-slate-300 ring-1 ring-slate-700 transition hover:bg-slate-700 hover:text-white">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Error / Alert Banner -->
+    <div id="alertBanner" class="mb-4 hidden rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs leading-relaxed text-rose-200">
+      <div class="flex items-start justify-between gap-2">
+        <p id="alertMessage"></p>
+        <button id="closeAlertBtn" type="button" class="shrink-0 text-rose-300 hover:text-white">닫기</button>
+      </div>
+    </div>
+
+    <!-- Main Mic & Visualizer Card -->
+    <section class="mb-4 rounded-3xl border border-slate-800 bg-[#131a26] p-5 shadow-xl">
+      <!-- Visualizer & Level Meter -->
+      <div class="mb-5">
+        <div class="mb-2 flex items-center justify-between text-xs">
+          <span class="font-medium text-slate-400">실시간 입력 레벨</span>
+          <div class="flex items-center gap-2">
+            <span id="clipBadge" class="hidden rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-400 ring-1 ring-rose-500/40">PEAK!</span>
+            <span id="dbReadout" class="font-mono text-xs font-semibold text-slate-300">-∞ dB</span>
+          </div>
+        </div>
+        <div class="overflow-hidden rounded-2xl border border-slate-800/90 bg-[#090d14] p-2">
+          <canvas id="visualizerCanvas" class="block h-20 w-full"></canvas>
+        </div>
+        <!-- Segmented-style smooth meter bar -->
+        <div class="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="levelBar" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-[width] duration-75"></div>
+        </div>
+      </div>
+
+      <!-- Primary Power Button -->
+      <div class="flex flex-col items-center py-2">
+        <div class="relative flex items-center justify-center">
+          <div id="powerPulse" class="live-ring pointer-events-none absolute inset-0 hidden rounded-full bg-emerald-500/30"></div>
+          <button id="powerBtn" type="button" class="relative flex h-28 w-28 flex-col items-center justify-center rounded-full bg-slate-800 text-slate-200 shadow-lg ring-2 ring-slate-700 transition-all duration-200 hover:bg-slate-700 active:scale-95">
+            <svg id="micIcon" class="mb-1 h-9 w-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+            </svg>
+            <span id="powerBtnLabel" class="text-xs font-bold tracking-wide">마이크 켜기</span>
+          </button>
+        </div>
+
+        <!-- Secondary Action Row -->
+        <div class="mt-5 grid w-full grid-cols-2 gap-2.5">
+          <button id="muteBtn" type="button" disabled class="flex items-center justify-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-800/70 px-3 py-3 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.531V19.94a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.506-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.395C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+            <span id="muteBtnLabel">음소거</span>
+          </button>
+
+          <button id="testToneBtn" type="button" class="flex items-center justify-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-800/70 px-3 py-3 text-xs font-semibold text-slate-200 transition hover:bg-slate-800 active:scale-[0.99]">
+            <svg class="h-4 w-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+            <span>스피커 테스트</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Master Gain Slider -->
+      <div class="mt-5 border-t border-slate-800/90 pt-4">
+        <div class="mb-2 flex items-center justify-between">
+          <label for="gainSlider" class="text-xs font-semibold text-slate-300">마이크 출력 볼륨 (게인)</label>
+          <span id="gainValue" class="rounded-lg bg-sky-500/15 px-2 py-0.5 font-mono text-xs font-bold text-sky-300">100%</span>
+        </div>
+        <input id="gainSlider" type="range" min="0" max="200" step="5" value="100" class="w-full" />
+        <div class="mt-1 flex justify-between text-[10px] text-slate-500">
+          <span>0%</span>
+          <span>100% (기본)</span>
+          <span>200% (부스트)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Device Routing Card -->
+    <section class="mb-4 rounded-3xl border border-slate-800 bg-[#131a26] p-4 shadow-lg">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">오디오 장치 설정</h2>
+        <button id="refreshDevicesBtn" type="button" class="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-sky-300 transition hover:bg-slate-700">
+          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          새로고침
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="inputSelect" class="mb-1 block text-xs font-medium text-slate-300">입력 마이크</label>
+          <select id="inputSelect" class="w-full rounded-xl border border-slate-700 bg-[#0b0f17] px-3 py-2.5 text-xs text-slate-200 outline-none focus:border-sky-500">
+            <option value="default">기본 마이크 (권한 허용 후 목록 표시)</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="mb-1 flex items-center justify-between">
+            <label for="outputSelect" class="text-xs font-medium text-slate-300">출력 스피커 (블루투스)</label>
+            <span id="sinkSupportNote" class="text-[10px] text-slate-400"></span>
+          </div>
+          <select id="outputSelect" class="w-full rounded-xl border border-slate-700 bg-[#0b0f17] px-3 py-2.5 text-xs text-slate-200 outline-none focus:border-sky-500">
+            <option value="default">시스템 기본 출력 (연결된 블루투스 스피커)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sound Processing & EQ Card -->
+    <section class="rounded-3xl border border-slate-800 bg-[#131a26] p-4 shadow-lg">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">음질 및 하울링 제어</h2>
+        <button id="resetEqBtn" type="button" class="text-[11px] font-medium text-slate-400 hover:text-sky-300">EQ 초기화</button>
+      </div>
+
+      <!-- Toggle Pills -->
+      <div class="mb-4 grid grid-cols-2 gap-2">
+        <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
+          <span class="text-xs font-medium text-slate-200">하울링 방지</span>
+          <input id="echoToggle" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
+          <span class="text-xs font-medium text-slate-200">잡음 제거</span>
+          <input id="noiseToggle" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
+          <span class="text-xs font-medium text-slate-200">자동 게인</span>
+          <input id="agcToggle" type="checkbox" class="h-4 w-4 accent-sky-500" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
+          <span class="text-xs font-medium text-slate-200">저음 컷 (80Hz)</span>
+          <input id="highpassToggle" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
+          <span class="text-xs font-medium text-slate-200">피크 리미터</span>
+          <input id="compressorToggle" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
+          <span class="text-xs font-medium text-slate-200">화면 켜짐 유지</span>
+          <input id="wakeLockToggle" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
+        </label>
+      </div>
+
+      <!-- 3-Band EQ -->
+      <div class="space-y-3 border-t border-slate-800/90 pt-3">
+        <div>
+          <div class="mb-1 flex justify-between text-xs">
+            <span class="text-slate-300">저음 (Bass 100Hz)</span>
+            <span id="eqLowVal" class="font-mono text-slate-400">0 dB</span>
+          </div>
+          <input id="eqLow" type="range" min="-12" max="12" step="1" value="0" class="w-full" />
+        </div>
+        <div>
+          <div class="mb-1 flex justify-between text-xs">
+            <span class="text-slate-300">중음 (Mid 1kHz)</span>
+            <span id="eqMidVal" class="font-mono text-slate-400">0 dB</span>
+          </div>
+          <input id="eqMid" type="range" min="-12" max="12" step="1" value="0" class="w-full" />
+        </div>
+        <div>
+          <div class="mb-1 flex justify-between text-xs">
+            <span class="text-slate-300">고음 (Treble 4kHz)</span>
+            <span id="eqHighVal" class="font-mono text-slate-400">0 dB</span>
+          </div>
+          <input id="eqHigh" type="range" min="-12" max="12" step="1" value="0" class="w-full" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-full bg-slate-800 px-4 py-2 text-xs font-medium text-white opacity-0 shadow-xl ring-1 ring-slate-700 transition-all duration-200"></div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl border border-slate-800 bg-[#131a26] p-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">블루투스 마이크 사용 팁</h3>
+        <button id="closeHelpBtn" type="button" class="rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-white">닫기</button>
+      </div>
+      <ul class="space-y-2.5 text-xs leading-relaxed text-slate-300">
+        <li><strong class="text-sky-300">1. 블루투스 먼저 연결:</strong> 휴대폰 설정에서 블루투스 스피커를 먼저 페어링한 뒤 마이크를 켜세요.</li>
+        <li><strong class="text-sky-300">2. 하울링(삐- 소리) 예방:</strong> 휴대폰과 스피커가 너무 가까우면 소리가 되먹임될 수 있습니다. 거리를 띄우고 <strong>하울링 방지</strong>를 켜세요.</li>
+        <li><strong class="text-sky-300">3. iOS / 안드로이드 참고:</strong> 아이폰(Safari)은 보안상 출력 장치 선택 목록 대신 OS에 연결된 블루투스 스피커로 자동 출력됩니다. 안드로이드 Chrome에서는 출력 스피커를 직접 고를 수 있습니다.</li>
+        <li><strong class="text-sky-300">4. 지연 시간(레이턴시):</strong> 블루투스 무선 전송 특성상 약 0.1~0.25초의 미세한 지연이 발생할 수 있습니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Hidden audio element for setSinkId routing -->
+  <audio id="sinkAudio" autoplay playsinline class="hidden"></audio>
+
+  <script>
+    (() => {
+      const state = {
+        isLive: false,
+        isMuted: false,
+        audioCtx: null,
+        stream: null,
+        sourceNode: null,
+        highpassNode: null,
+        lowEqNode: null,
+        midEqNode: null,
+        highEqNode: null,
+        compressorNode: null,
+        gainNode: null,
+        analyserNode: null,
+        mediaDestNode: null,
+        rafId: null,
+        wakeLock: null,
+        clipTimeout: null,
+        selectedInputId: 'default',
+        selectedOutputId: 'default',
+        supportsSinkId: typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype
+      };
+
+      const el = {
+        statusBadge: document.getElementById('statusBadge'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        alertBanner: document.getElementById('alertBanner'),
+        alertMessage: document.getElementById('alertMessage'),
+        closeAlertBtn: document.getElementById('closeAlertBtn'),
+        visualizerCanvas: document.getElementById('visualizerCanvas'),
+        levelBar: document.getElementById('levelBar'),
+        dbReadout: document.getElementById('dbReadout'),
+        clipBadge: document.getElementById('clipBadge'),
+        powerBtn: document.getElementById('powerBtn'),
+        powerPulse: document.getElementById('powerPulse'),
+        powerBtnLabel: document.getElementById('powerBtnLabel'),
+        muteBtn: document.getElementById('muteBtn'),
+        muteBtnLabel: document.getElementById('muteBtnLabel'),
+        testToneBtn: document.getElementById('testToneBtn'),
+        gainSlider: document.getElementById('gainSlider'),
+        gainValue: document.getElementById('gainValue'),
+        inputSelect: document.getElementById('inputSelect'),
+        outputSelect: document.getElementById('outputSelect'),
+        sinkSupportNote: document.getElementById('sinkSupportNote'),
+        refreshDevicesBtn: document.getElementById('refreshDevicesBtn'),
+        echoToggle: document.getElementById('echoToggle'),
+        noiseToggle: document.getElementById('noiseToggle'),
+        agcToggle: document.getElementById('agcToggle'),
+        highpassToggle: document.getElementById('highpassToggle'),
+        compressorToggle: document.getElementById('compressorToggle'),
+        wakeLockToggle: document.getElementById('wakeLockToggle'),
+        eqLow: document.getElementById('eqLow'),
+        eqMid: document.getElementById('eqMid'),
+        eqHigh: document.getElementById('eqHigh'),
+        eqLowVal: document.getElementById('eqLowVal'),
+        eqMidVal: document.getElementById('eqMidVal'),
+        eqHighVal: document.getElementById('eqHighVal'),
+        resetEqBtn: document.getElementById('resetEqBtn'),
+        helpBtn: document.getElementById('helpBtn'),
+        helpModal: document.getElementById('helpModal'),
+        closeHelpBtn: document.getElementById('closeHelpBtn'),
+        sinkAudio: document.getElementById('sinkAudio'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('opacity-0', 'translate-y-4');
+        el.toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('opacity-0', 'translate-y-4');
+          el.toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      }
+
+      function showAlert(msg) {
+        el.alertMessage.textContent = msg;
+        el.alertBanner.classList.remove('hidden');
+      }
+
+      function hideAlert() {
+        el.alertBanner.classList.add('hidden');
+      }
+
+      function updateStatusUI() {
+        if (!state.isLive) {
+          el.statusDot.className = 'h-2 w-2 rounded-full bg-slate-500';
+          el.statusText.textContent = '대기 중';
+          el.statusBadge.className = 'inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300 ring-1 ring-slate-700';
+          el.powerBtn.className = 'relative flex h-28 w-28 flex-col items-center justify-center rounded-full bg-slate-800 text-slate-200 shadow-lg ring-2 ring-slate-700 transition-all duration-200 hover:bg-slate-700 active:scale-95';
+          el.powerBtnLabel.textContent = '마이크 켜기';
+          el.powerPulse.classList.add('hidden');
+          el.muteBtn.disabled = true;
+          el.muteBtnLabel.textContent = '음소거';
+          el.levelBar.style.width = '0%';
+          el.dbReadout.textContent = '-∞ dB';
+        } else if (state.isMuted) {
+          el.statusDot.className = 'h-2 w-2 rounded-full bg-amber-400';
+          el.statusText.textContent = '음소거됨';
+          el.statusBadge.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300 ring-1 ring-amber-500/40';
+          el.powerBtn.className = 'relative flex h-28 w-28 flex-col items-center justify-center rounded-full bg-amber-500/20 text-amber-200 shadow-lg ring-2 ring-amber-400/70 transition-all duration-200 active:scale-95';
+          el.powerBtnLabel.textContent = '마이크 끄기';
+          el.powerPulse.classList.add('hidden');
+          el.muteBtn.disabled = false;
+          el.muteBtnLabel.textContent = '음소거 해제';
+        } else {
+          el.statusDot.className = 'h-2 w-2 animate-pulse rounded-full bg-emerald-400';
+          el.statusText.textContent = '송출 중';
+          el.statusBadge.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/40';
+          el.powerBtn.className = 'relative flex h-28 w-28 flex-col items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/25 ring-4 ring-emerald-400/40 transition-all duration-200 active:scale-95';
+          el.powerBtnLabel.textContent = '마이크 끄기';
+          el.powerPulse.classList.remove('hidden');
+          el.muteBtn.disabled = false;
+          el.muteBtnLabel.textContent = '음소거';
+        }
+      }
+
+      async function requestWakeLock() {
+        if (!el.wakeLockToggle.checked || !('wakeLock' in navigator)) return;
+        try {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+        } catch (_) {
+          // Ignore if unsupported or denied
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (state.wakeLock) {
+          try {
+            await state.wakeLock.release();
+          } catch (_) {}
+          state.wakeLock = null;
+        }
+      }
+
+      function applyAudioParams() {
+        if (!state.audioCtx) return;
+        const now = state.audioCtx.currentTime;
+
+        if (state.gainNode) {
+          const targetGain = state.isMuted ? 0 : Number(el.gainSlider.value) / 100;
+          state.gainNode.gain.setTargetAtTime(targetGain, now, 0.015);
+        }
+        if (state.highpassNode) {
+          state.highpassNode.frequency.setTargetAtTime(el.highpassToggle.checked ? 85 : 10, now, 0.02);
+        }
+        if (state.lowEqNode) {
+          state.lowEqNode.gain.setTargetAtTime(Number(el.eqLow.value), now, 0.02);
+        }
+        if (state.midEqNode) {
+          state.midEqNode.gain.setTargetAtTime(Number(el.eqMid.value), now, 0.02);
+        }
+        if (state.highEqNode) {
+          state.highEqNode.gain.setTargetAtTime(Number(el.eqHigh.value), now, 0.02);
+        }
+        if (state.compressorNode) {
+          if (el.compressorToggle.checked) {
+            state.compressorNode.threshold.setTargetAtTime(-16, now, 0.02);
+            state.compressorNode.ratio.setTargetAtTime(8, now, 0.02);
+          } else {
+            state.compressorNode.threshold.setTargetAtTime(0, now, 0.02);
+            state.compressorNode.ratio.setTargetAtTime(1, now, 0.02);
+          }
+        }
+      }
+
+      async function routeOutputDestination() {
+        if (!state.audioCtx || !state.gainNode || !state.analyserNode) return;
+
+        try {
+          state.gainNode.disconnect();
+        } catch (_) {}
+
+        const useCustomSink = state.supportsSinkId && state.selectedOutputId !== 'default';
+
+        if (useCustomSink) {
+          if (!state.mediaDestNode) {
+            state.mediaDestNode = state.audioCtx.createMediaStreamDestination();
+          }
+          state.gainNode.connect(state.analyserNode);
+          state.gainNode.connect(state.mediaDestNode);
+          el.sinkAudio.srcObject = state.mediaDestNode.stream;
+          try {
+            await el.sinkAudio.setSinkId(state.selectedOutputId);
+            await el.sinkAudio.play();
+          } catch (err) {
+            showAlert('선택한 출력 장치로 연결하지 못했습니다. 시스템 기본 출력으로 전환합니다.');
+            state.selectedOutputId = 'default';
+            el.outputSelect.value = 'default';
+            state.gainNode.connect(state.audioCtx.destination);
+          }
+        } else {
+          el.sinkAudio.pause();
+          el.sinkAudio.srcObject = null;
+          state.gainNode.connect(state.analyserNode);
+          state.gainNode.connect(state.audioCtx.destination);
+        }
+      }
+
+      async function populateDevices() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const inputs = devices.filter(d => d.kind === 'audioinput');
+          const outputs = devices.filter(d => d.kind === 'audiooutput');
+
+          const prevIn = state.selectedInputId;
+          el.inputSelect.innerHTML = '<option value="default">기본 마이크</option>';
+          inputs.forEach((d, idx) => {
+            if (d.deviceId === 'default') return;
+            const opt = document.createElement('option');
+            opt.value = d.deviceId;
+            opt.textContent = d.label || `마이크 ${idx + 1}`;
+            el.inputSelect.appendChild(opt);
+          });
+          if ([...el.inputSelect.options].some(o => o.value === prevIn)) {
+            el.inputSelect.value = prevIn;
+          }
+
+          const prevOut = state.selectedOutputId;
+          el.outputSelect.innerHTML = '<option value="default">시스템 기본 출력 (블루투스 자동)</option>';
+          if (state.supportsSinkId && outputs.length > 0) {
+            el.sinkSupportNote.textContent = '직접 선택 가능';
+            el.outputSelect.disabled = false;
+            outputs.forEach((d, idx) => {
+              if (d.deviceId === 'default') return;
+              const opt = document.createElement('option');
+              opt.value = d.deviceId;
+              opt.textContent = d.label || `스피커 ${idx + 1}`;
+              el.outputSelect.appendChild(opt);
+            });
+            if ([...el.outputSelect.options].some(o => o.value === prevOut)) {
+              el.outputSelect.value = prevOut;
+            }
+          } else {
+            el.sinkSupportNote.textContent = 'OS 기본 출력 사용';
+            el.outputSelect.disabled = !state.supportsSinkId;
+          }
+        } catch (_) {
+          // Ignore device enumeration errors
+        }
+      }
+
+      function drawIdleVisualizer() {
+        const canvas = el.visualizerCanvas;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+      }
+
+      function startVisualizer() {
+        if (!state.analyserNode) return;
+        const analyser = state.analyserNode;
+        const bufferLen = analyser.fftSize;
+        const timeData = new Uint8Array(bufferLen);
+        const canvas = el.visualizerCanvas;
+        const ctx = canvas.getContext('2d');
+
+        function render() {
+          if (!state.isLive) {
+            drawIdleVisualizer();
+            return;
+          }
+
+          const dpr = window.devicePixelRatio || 1;
+          const w = canvas.clientWidth;
+          const h = canvas.clientHeight;
+          if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+          }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          analyser.getByteTimeDomainData(timeData);
+
+          let sumSq = 0;
+          let peak = 0;
+          for (let i = 0; i < bufferLen; i++) {
+            const norm = (timeData[i] - 128) / 128;
+            sumSq += norm * norm;
+            const abs = Math.abs(norm);
+            if (abs > peak) peak = abs;
+          }
+          const rms = Math.sqrt(sumSq / bufferLen);
+          const db = rms > 0.0001 ? 20 * Math.log10(rms) : -96;
+          const pct = Math.min(100, Math.max(0, ((db + 60) / 60) * 100));
+
+          el.levelBar.style.width = `${state.isMuted ? 0 : pct.toFixed(1)}%`;
+          el.dbReadout.textContent = state.isMuted ? 'MUTE' : (db <= -90 ? '-∞ dB' : `${db.toFixed(1)} dB`);
+
+          if (peak >= 0.96 && !state.isMuted) {
+            el.clipBadge.classList.remove('hidden');
+            clearTimeout(state.clipTimeout);
+            state.clipTimeout = setTimeout(() => el.clipBadge.classList.add('hidden'), 650);
+          }
+
+          ctx.clearRect(0, 0, w, h);
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = state.isMuted ? '#f59e0b' : '#38bdf8';
+          ctx.beginPath();
+
+          const sliceWidth = w / bufferLen;
+          let x = 0;
+          for (let i = 0; i < bufferLen; i++) {
+            const v = timeData[i] / 128.0;
+            const y = (v * h) / 2;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+            x += sliceWidth;
+          }
+          ctx.lineTo(w, h / 2);
+          ctx.stroke();
+
+          state.rafId = requestAnimationFrame(render);
+        }
+
+        cancelAnimationFrame(state.rafId);
+        render();
+      }
+
+      async function startMic() {
+        hideAlert();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showAlert('현재 브라우저에서는 마이크 기능을 지원하지 않습니다. 최신 모바일 Chrome 또는 Safari(HTTPS)를 사용해 주세요.');
+          return;
+        }
+
+        try {
+          const audioConstraints = {
+            echoCancellation: el.echoToggle.checked,
+            noiseSuppression: el.noiseToggle.checked,
+            autoGainControl: el.agcToggle.checked
+          };
+          if (state.selectedInputId !== 'default') {
+            audioConstraints.deviceId = { ideal: state.selectedInputId };
+          }
+
+          let stream;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: audioConstraints,
+              video: false
+            });
+          } catch (constraintErr) {
+            if (constraintErr && (constraintErr.name === 'OverconstrainedError' || constraintErr.name === 'TypeError')) {
+              stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            } else {
+              throw constraintErr;
+            }
+          }
+
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx({ latencyHint: 'interactive' });
+          if (ctx.state === 'suspended') {
+            await ctx.resume();
+          }
+
+          const source = ctx.createMediaStreamSource(stream);
+          const highpass = ctx.createBiquadFilter();
+          highpass.type = 'highpass';
+          highpass.frequency.value = el.highpassToggle.checked ? 85 : 10;
+
+          const lowEq = ctx.createBiquadFilter();
+          lowEq.type = 'lowshelf';
+          lowEq.frequency.value = 100;
+
+          const midEq = ctx.createBiquadFilter();
+          midEq.type = 'peaking';
+          midEq.frequency.value = 1000;
+          midEq.Q.value = 1.0;
+
+          const highEq = ctx.createBiquadFilter();
+          highEq.type = 'highshelf';
+          highEq.frequency.value = 4000;
+
+          const compressor = ctx.createDynamicsCompressor();
+          compressor.knee.value = 12;
+          compressor.attack.value = 0.003;
+          compressor.release.value = 0.15;
+
+          const gain = ctx.createGain();
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          analyser.smoothingTimeConstant = 0.75;
+
+          source.connect(highpass);
+          highpass.connect(lowEq);
+          lowEq.connect(midEq);
+          midEq.connect(highEq);
+          highEq.connect(compressor);
+          compressor.connect(gain);
+
+          state.audioCtx = ctx;
+          state.stream = stream;
+          state.sourceNode = source;
+          state.highpassNode = highpass;
+          state.lowEqNode = lowEq;
+          state.midEqNode = midEq;
+          state.highEqNode = highEq;
+          state.compressorNode = compressor;
+          state.gainNode = gain;
+          state.analyserNode = analyser;
+          state.isLive = true;
+          state.isMuted = false;
+
+          applyAudioParams();
+          await routeOutputDestination();
+          await populateDevices();
+          await requestWakeLock();
+          updateStatusUI();
+          startVisualizer();
+          showToast('마이크 송출을 시작했습니다');
+        } catch (err) {
+          const errName = (err && err.name) ? err.name : 'UnknownError';
+          const errDetail = (err && err.message) ? ` (${errName}: ${err.message})` : ` (${errName})`;
+          let msg = `마이크를 시작할 수 없습니다.${errDetail}`;
+          if (!window.isSecureContext) {
+            msg = `보안 연결(HTTPS)이 아니어서 마이크가 차단되었습니다.${errDetail}`;
+          } else if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+            msg = `마이크 접근이 거부되었습니다. 브라우저 권한 설정 또는 현재 실행 창(미리보기/인앱 브라우저)의 제한 때문일 수 있습니다.${errDetail}`;
+          } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+            msg = `연결된 마이크 장치를 찾을 수 없습니다.${errDetail}`;
+          } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+            msg = `다른 앱이 마이크를 사용 중이거나 오디오 장치에 접근할 수 없습니다.${errDetail}`;
+          } else if (errName === 'SecurityError') {
+            msg = `보안 정책으로 마이크 사용이 차단되었습니다. 기본 브라우저(HTTPS)에서 열어 주세요.${errDetail}`;
+          }
+          showAlert(msg);
+          stopMic(false);
+        }
+      }
+
+      async function stopMic(showMsg = true) {
+        cancelAnimationFrame(state.rafId);
+        state.isLive = false;
+        state.isMuted = false;
+
+        if (state.stream) {
+          state.stream.getTracks().forEach(t => t.stop());
+          state.stream = null;
+        }
+        el.sinkAudio.pause();
+        el.sinkAudio.srcObject = null;
+
+        if (state.audioCtx) {
+          try {
+            await state.audioCtx.close();
+          } catch (_) {}
+          state.audioCtx = null;
+        }
+        state.mediaDestNode = null;
+        await releaseWakeLock();
+        updateStatusUI();
+        drawIdleVisualizer();
+        if (showMsg) showToast('마이크를 껐습니다');
+      }
+
+      async function restartIfLive() {
+        if (!state.isLive) return;
+        await stopMic(false);
+        await startMic();
+      }
+
+      async function playTestTone() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const tempCtx = state.audioCtx || new AudioCtx();
+          if (tempCtx.state === 'suspended') await tempCtx.resume();
+
+          const osc = tempCtx.createOscillator();
+          const env = tempCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, tempCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(783.99, tempCtx.currentTime + 0.16);
+
+          env.gain.setValueAtTime(0.001, tempCtx.currentTime);
+          env.gain.exponentialRampToValueAtTime(0.18, tempCtx.currentTime + 0.03);
+          env.gain.exponentialRampToValueAtTime(0.001, tempCtx.currentTime + 0.38);
+
+          osc.connect(env);
+          env.connect(tempCtx.destination);
+          osc.start();
+          osc.stop(tempCtx.currentTime + 0.4);
+
+          if (!state.audioCtx) {
+            setTimeout(() => tempCtx.close().catch(() => {}), 500);
+          }
+          showToast('스피커 테스트 신호를 출력했습니다');
+        } catch (_) {
+          showAlert('스피커 테스트 오디오를 재생할 수 없습니다.');
+        }
+      }
+
+      // Event Listeners
+      el.powerBtn.addEventListener('click', () => {
+        if (state.isLive) stopMic(true);
+        else startMic();
+      });
+
+      el.muteBtn.addEventListener('click', () => {
+        if (!state.isLive) return;
+        state.isMuted = !state.isMuted;
+        applyAudioParams();
+        updateStatusUI();
+        showToast(state.isMuted ? '마이크 음소거됨' : '음소거 해제됨');
+      });
+
+      el.testToneBtn.addEventListener('click', playTestTone);
+
+      el.gainSlider.addEventListener('input', () => {
+        el.gainValue.textContent = `${el.gainSlider.value}%`;
+        applyAudioParams();
+      });
+
+      [el.eqLow, el.eqMid, el.eqHigh].forEach((slider, idx) => {
+        const labels = [el.eqLowVal, el.eqMidVal, el.eqHighVal];
+        slider.addEventListener('input', () => {
+          const v = Number(slider.value);
+          labels[idx].textContent = `${v > 0 ? '+' : ''}${v} dB`;
+          applyAudioParams();
+        });
+      });
+
+      el.resetEqBtn.addEventListener('click', () => {
+        el.eqLow.value = 0;
+        el.eqMid.value = 0;
+        el.eqHigh.value = 0;
+        el.eqLowVal.textContent = '0 dB';
+        el.eqMidVal.textContent = '0 dB';
+        el.eqHighVal.textContent = '0 dB';
+        applyAudioParams();
+        showToast('EQ를 초기화했습니다');
+      });
+
+      el.highpassToggle.addEventListener('change', applyAudioParams);
+      el.compressorToggle.addEventListener('change', applyAudioParams);
+
+      [el.echoToggle, el.noiseToggle, el.agcToggle].forEach(toggle => {
+        toggle.addEventListener('change', restartIfLive);
+      });
+
+      el.wakeLockToggle.addEventListener('change', () => {
+        if (!state.isLive) return;
+        if (el.wakeLockToggle.checked) requestWakeLock();
+        else releaseWakeLock();
+      });
+
+      el.inputSelect.addEventListener('change', () => {
+        state.selectedInputId = el.inputSelect.value;
+        restartIfLive();
+      });
+
+      el.outputSelect.addEventListener('change', async () => {
+        state.selectedOutputId = el.outputSelect.value;
+        if (state.isLive) {
+          await routeOutputDestination();
+          showToast('출력 스피커를 변경했습니다');
+        }
+      });
+
+      el.refreshDevicesBtn.addEventListener('click', async () => {
+        await populateDevices();
+        showToast('장치 목록을 새로고침했습니다');
+      });
+
+      el.closeAlertBtn.addEventListener('click', hideAlert);
+
+      el.helpBtn.addEventListener('click', () => {
+        el.helpModal.classList.remove('hidden');
+        el.helpModal.classList.add('flex');
+      });
+
+      el.closeHelpBtn.addEventListener('click', () => {
+        el.helpModal.classList.add('hidden');
+        el.helpModal.classList.remove('flex');
+      });
+
+      el.helpModal.addEventListener('click', (e) => {
+        if (e.target === el.helpModal) {
+          el.helpModal.classList.add('hidden');
+          el.helpModal.classList.remove('flex');
+        }
+      });
+
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', populateDevices);
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && state.isLive && el.wakeLockToggle.checked) {
+          requestWakeLock();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (!state.isLive) drawIdleVisualizer();
+      });
+
+      // Init
+      populateDevices();
+      updateStatusUI();
+      drawIdleVisualizer();
+    })();
+  </script>
+</body>
+</html>
