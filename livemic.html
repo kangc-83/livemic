@@ -145,13 +145,13 @@
       <div class="mt-5 border-t border-slate-800/90 pt-4">
         <div class="mb-2 flex items-center justify-between">
           <label for="gainSlider" class="text-xs font-semibold text-slate-300">마이크 출력 볼륨 (게인)</label>
-          <span id="gainValue" class="rounded-lg bg-sky-500/15 px-2 py-0.5 font-mono text-xs font-bold text-sky-300">100%</span>
+          <span id="gainValue" class="rounded-lg bg-sky-500/15 px-2 py-0.5 font-mono text-xs font-bold text-sky-300">120%</span>
         </div>
-        <input id="gainSlider" type="range" min="0" max="200" step="5" value="100" class="w-full" />
+        <input id="gainSlider" type="range" min="0" max="300" step="5" value="120" class="w-full" />
         <div class="mt-1 flex justify-between text-[10px] text-slate-500">
           <span>0%</span>
           <span>100% (기본)</span>
-          <span>200% (부스트)</span>
+          <span>300% (최대 부스트)</span>
         </div>
       </div>
     </section>
@@ -199,11 +199,11 @@
       <div class="mb-4 grid grid-cols-2 gap-2">
         <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
           <span class="text-xs font-medium text-slate-200">하울링 방지</span>
-          <input id="echoToggle" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
+          <input id="echoToggle" type="checkbox" class="h-4 w-4 accent-sky-500" />
         </label>
         <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
           <span class="text-xs font-medium text-slate-200">잡음 제거</span>
-          <input id="noiseToggle" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
+          <input id="noiseToggle" type="checkbox" class="h-4 w-4 accent-sky-500" />
         </label>
         <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f17] px-3 py-2.5">
           <span class="text-xs font-medium text-slate-200">자동 게인</span>
@@ -222,6 +222,7 @@
           <input id="wakeLockToggle" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
         </label>
       </div>
+      <p class="mb-3 text-[11px] leading-relaxed text-slate-400">블루투스 스피커 출력이 막히거나 먹먹할 때는 <strong class="text-slate-300">하울링 방지·잡음 제거</strong>를 꺼두는 것이 좋습니다.</p>
 
       <!-- 3-Band EQ -->
       <div class="space-y-3 border-t border-slate-800/90 pt-3">
