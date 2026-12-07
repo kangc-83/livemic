@@ -1,0 +1,10 @@
+{
+  "name": "행사 마이크",
+  "short_name": "행사 마이크",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "lang": "ko"
+}
