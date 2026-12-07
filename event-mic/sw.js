@@ -1,4 +1,4 @@
-const CACHE = 'event-mic-v2';
+const CACHE = 'event-mic-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', event => {
