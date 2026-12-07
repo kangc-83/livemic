@@ -112,11 +112,18 @@
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('이 브라우저에서 마이크를 사용할 수 없습니다. HTTPS로 접속한 Safari에서 실행해 주세요.');
     $('toggle').disabled=true;
     setStatus('마이크 연결 중', '마이크 권한을 허용해 주세요.');
-    // Bluetooth 출력 호환성 테스트: iOS 음성 처리로 인한 반복음/로봇음 가능성을 줄입니다.
+    // iOS Safari 오디오 세션 재설정: 마이크를 열기 전 기본 경로로 초기화합니다.
+    if (navigator.audioSession) {
+      try { navigator.audioSession.type = 'auto'; } catch (e) {}
+    }
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       video: false
     });
+    // 마이크 캡처가 시작된 뒤 양방향 오디오 세션으로 명시합니다.
+    if (navigator.audioSession) {
+      try { navigator.audioSession.type = 'play-and-record'; } catch (e) {}
+    }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     ctx = new AudioCtx({ latencyHint: 'interactive' });
     if (ctx.state === 'suspended') await ctx.resume();
@@ -141,6 +148,11 @@
     if (source) { try { source.disconnect(); } catch(e){} source=null; }
     if (ctx) { try { await ctx.close(); } catch(e){} ctx=null; }
     if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    // 마이크 종료 후 재생 세션을 복구하고 기본 자동 모드로 되돌립니다.
+    if (navigator.audioSession) {
+      try { navigator.audioSession.type = 'playback'; } catch (e) {}
+      try { navigator.audioSession.type = 'auto'; } catch (e) {}
+    }
     gainNode=null; analyser=null;
     $('toggle').textContent='마이크 시작'; $('toggle').classList.remove('stop');
     $('micIcon').textContent='🎙️'; $('btDot').classList.remove('on');
