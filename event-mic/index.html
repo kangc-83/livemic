@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="행사 마이크">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>행사 마이크</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101827; --panel:#1c293b; --muted:#aab8ca; --green:#16a36a; --red:#e34d59; --line:#34445a; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:linear-gradient(160deg,#101827,#17283a); color:#f6f8fb; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(100%,520px); margin:0 auto; padding:calc(22px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:22px; }
+    h1 { font-size:25px; margin:0; letter-spacing:-.7px; }
+    .sub { color:var(--muted); font-size:12px; margin-top:5px; }
+    .pill { border:1px solid var(--line); border-radius:999px; padding:7px 11px; color:#c8d4e2; font-size:12px; }
+    .card { background:rgba(28,41,59,.94); border:1px solid rgba(255,255,255,.07); border-radius:20px; padding:18px; margin:14px 0; box-shadow:0 12px 32px rgba(0,0,0,.14); }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .label { color:var(--muted); font-size:13px; }
+    .device { font-size:16px; font-weight:650; margin-top:8px; }
+    .state { display:flex; align-items:center; gap:8px; color:#c6d3e1; font-size:13px; }
+    .dot { width:9px; height:9px; border-radius:50%; background:#8795a6; }
+    .dot.on { background:#31d18b; box-shadow:0 0 12px #31d18b88; }
+    .hero { text-align:center; padding:22px 10px 12px; }
+    .micicon { width:76px; height:76px; border-radius:50%; background:#26374d; display:grid; place-items:center; margin:0 auto 16px; font-size:34px; }
+    .hero h2 { margin:0; font-size:22px; }
+    .hero p { color:var(--muted); font-size:13px; margin:8px 0 0; }
+    .meter { height:12px; display:flex; gap:4px; align-items:center; margin-top:17px; }
+    .meter span { flex:1; height:100%; border-radius:4px; background:#34445a; transition:background .06s; }
+    .meter span.active { background:#27c783; }
+    .meter span.hot { background:#e9a33b; }
+    button { border:0; font:inherit; cursor:pointer; }
+    #toggle { width:100%; border-radius:17px; padding:21px 16px; font-size:19px; font-weight:750; color:white; background:var(--green); margin-top:8px; box-shadow:0 8px 22px #16a36a33; }
+    #toggle.stop { background:var(--red); box-shadow:0 8px 22px #e34d5933; }
+    #toggle:disabled { opacity:.55; }
+    input[type=range] { width:100%; accent-color:#28c783; margin:16px 0 4px; }
+    .value { font-variant-numeric:tabular-nums; font-weight:700; }
+    .smallbtn { background:#2a3a50; color:#e8eef6; border:1px solid var(--line); border-radius:12px; padding:10px 13px; font-size:13px; }
+    .notice { color:#d6c49a; font-size:12px; line-height:1.6; }
+    .foot { text-align:center; color:#8494a8; font-size:11px; line-height:1.6; margin-top:20px; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>행사 마이크</h1><div class="sub">아이폰 무선 확성기 · 오프라인 지원</div></div>
+    <div class="pill">PWA 1차 버전</div>
+  </header>
+  <section class="card">
+    <div class="row">
+      <div><div class="label">오디오 출력</div><div class="device">아이폰에 연결된 블루투스 스피커</div></div>
+      <div class="state"><span class="dot" id="btDot"></span><span id="btText">연결 상태는 iPhone에서 확인</span></div>
+    </div>
+    <div class="sub" style="line-height:1.55;margin-top:12px">스피커를 iPhone 설정의 Bluetooth 메뉴에서 먼저 연결하세요. 웹앱은 iOS가 선택한 오디오 출력 경로를 사용합니다.</div>
+  </section>
+  <section class="card">
+    <div class="hero">
+      <div class="micicon" id="micIcon">🎙️</div>
+      <h2 id="mainStatus">마이크 대기 중</h2>
+      <p id="detailStatus">스피커 연결 후 시작 버튼을 누르세요.</p>
+      <div class="meter" id="meter" aria-label="마이크 입력 레벨"></div>
+    </div>
+    <button id="toggle">마이크 시작</button>
+    <div class="sub" id="permissionHint" style="text-align:center;margin-top:12px">시작을 누르면 마이크 권한을 요청합니다.</div>
+  </section>
+  <section class="card">
+    <div class="row"><div><strong>출력 음량</strong><div class="sub">음성 증폭 정도를 조절합니다.</div></div><div class="value" id="gainValue">70%</div></div>
+    <input id="gain" type="range" min="0" max="150" value="70" step="1" aria-label="출력 음량">
+    <div class="row"><span class="label">작게</span><span class="label">크게</span></div>
+  </section>
+  <section class="card">
+    <div class="row"><div><strong>행사 사용 안내</strong><div class="sub">끊김과 하울링을 줄이기 위한 권장 사항</div></div><button class="smallbtn" id="testBtn">사용 팁</button></div>
+    <div class="notice" id="tips" style="margin-top:12px">
+      • 스피커와 아이폰을 최대한 떨어뜨리세요.<br>
+      • 스피커를 아이폰 마이크 쪽으로 향하게 하지 마세요.<br>
+      • 출력 음량은 낮게 시작해 조금씩 올리세요.<br>
+      • 블루투스 전송 지연은 스피커 모델에 따라 발생합니다.
+    </div>
+  </section>
+  <div class="foot">화면을 켜 둔 상태에서 사용하는 것을 권장합니다.<br>iOS는 웹앱의 백그라운드 오디오 및 화면 잠금 동작을 제한할 수 있습니다.</div>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const meter = $('meter');
+  for (let i=0;i<24;i++) { const s=document.createElement('span'); meter.appendChild(s); }
+  const bars = [...meter.children];
+  let stream=null, ctx=null, source=null, gainNode=null, analyser=null, raf=0, running=false;
+  const gain = $('gain');
+  gain.addEventListener('input', () => {
+    $('gainValue').textContent = gain.value + '%';
+    if (gainNode && ctx) gainNode.gain.setTargetAtTime(Number(gain.value)/100, ctx.currentTime, 0.025);
+  });
+  function setStatus(title, detail) { $('mainStatus').textContent=title; $('detailStatus').textContent=detail; }
+  function paintMeter() {
+    if (!analyser || !running) return;
+    const data = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(data);
+    let sum=0;
+    for (const x of data) { const v=(x-128)/128; sum += v*v; }
+    const rms=Math.sqrt(sum/data.length);
+    const level=Math.min(24, Math.round(rms*95));
+    bars.forEach((b,i)=>{ b.className = i<level ? (i>19?'hot':'active') : ''; });
+    raf=requestAnimationFrame(paintMeter);
+  }
+  async function start() {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('이 브라우저에서 마이크를 사용할 수 없습니다. HTTPS로 접속한 Safari에서 실행해 주세요.');
+    $('toggle').disabled=true;
+    setStatus('마이크 연결 중', '마이크 권한을 허용해 주세요.');
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+      video: false
+    });
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    ctx = new AudioCtx({ latencyHint: 'interactive' });
+    if (ctx.state === 'suspended') await ctx.resume();
+    source = ctx.createMediaStreamSource(stream);
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass'; highpass.frequency.value = 100; highpass.Q.value = 0.7;
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -22; compressor.knee.value = 18; compressor.ratio.value = 3;
+    compressor.attack.value = 0.008; compressor.release.value = 0.18;
+    gainNode = ctx.createGain(); gainNode.gain.value = Number(gain.value)/100;
+    analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+    source.connect(highpass);
+    highpass.connect(compressor);
+    compressor.connect(gainNode);
+    gainNode.connect(analyser);
+    analyser.connect(ctx.destination);
+    running=true;
+    $('toggle').textContent='마이크 정지';
+    $('toggle').classList.add('stop');
+    $('micIcon').textContent='🔴';
+    $('btDot').classList.add('on');
+    setStatus('마이크 작동 중', '말씀하시면 연결된 오디오 출력으로 전달됩니다.');
+    $('permissionHint').textContent='출력 음량을 낮게 시작한 뒤 천천히 조절하세요.';
+    raf=requestAnimationFrame(paintMeter);
+  }
+  async function stop() {
+    running=false; cancelAnimationFrame(raf); bars.forEach(b=>b.className='');
+    if (source) { try { source.disconnect(); } catch(e){} source=null; }
+    if (ctx) { try { await ctx.close(); } catch(e){} ctx=null; }
+    if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    gainNode=null; analyser=null;
+    $('toggle').textContent='마이크 시작'; $('toggle').classList.remove('stop');
+    $('micIcon').textContent='🎙️'; $('btDot').classList.remove('on');
+    setStatus('마이크 대기 중', '스피커 연결 후 시작 버튼을 누르세요.');
+    $('permissionHint').textContent='마이크 권한은 브라우저 설정에서 변경할 수 있습니다.';
+  }
+  $('toggle').addEventListener('click', async () => {
+    try { if (running) await stop(); else await start(); }
+    catch (err) {
+      await stop();
+      setStatus('마이크를 시작할 수 없습니다', err.message || '마이크 권한과 브라우저 설정을 확인해 주세요.');
+      $('permissionHint').textContent='iPhone 설정에서 Safari의 마이크 접근을 허용했는지 확인하세요.';
+    } finally { $('toggle').disabled=false; }
+  });
+  $('testBtn').addEventListener('click', () => $('tips').classList.toggle('hidden'));
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && running) $('permissionHint').textContent='화면이 꺼지거나 앱이 백그라운드로 가면 오디오가 중단될 수 있습니다.';
+  });
+})();
+</script>
+</body>
+</html>
